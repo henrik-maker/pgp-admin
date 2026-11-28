@@ -7,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
+import 'licenses_screen.dart';
 import 'supplier_payments_screen.dart';
 
 // ─── Admin emails ─────────────────────────────────────────────
@@ -211,7 +212,7 @@ class _AdminShellState extends State<AdminShell> {
   DocumentSnapshot? _selectedInvoice;
   DocumentSnapshot? _selectedEndCustomer;
   DocumentSnapshot? _selectedPrepareOrder;
-  int _navIndex = 0; // 0 = Kunder, 1 = Fakturor, 2 = Slutkunder, 3 = Terminaler-köp, 4 = Leverantörsbetalningar
+  int _navIndex = 0; // 0 = Kunder, 1 = Fakturor, 2 = Slutkunder, 3 = Terminaler-köp, 4 = Leverantörsbetalningar, 5 = Licenser
 
   @override
   Widget build(BuildContext context) {
@@ -248,6 +249,9 @@ class _AdminShellState extends State<AdminShell> {
             _navItem(Icons.account_balance_outlined, 'Leverantörsbetalningar', _navIndex == 4, () {
               setState(() { _navIndex = 4; _search = ''; });
             }),
+            _navItem(Icons.verified_user_outlined, 'Licenser', _navIndex == 5, () {
+              setState(() { _navIndex = 5; _search = ''; });
+            }),
             const Spacer(),
             const Divider(height: 1, color: Color(0xFFE8E8E8)),
             Padding(
@@ -264,7 +268,9 @@ class _AdminShellState extends State<AdminShell> {
 
         // Main content
         Expanded(
-          child: _navIndex == 4
+          child: _navIndex == 5
+              ? const LicensesScreen()
+              : _navIndex == 4
               ? const SupplierPaymentsScreen()
               : _navIndex == 0
               ? (_selectedCustomer == null
