@@ -30,8 +30,9 @@ const FirebaseOptions _paygopayOptions = FirebaseOptions(
   storageBucket: 'paygopay-prod.firebasestorage.app',
 );
 
-/// Andra Firebase-appen (paygopay-prod). Startas första gången den behövs.
-Future<FirebaseAuth> _paygopayAuth() async {
+/// Firebase-appen för paygopay-prod. Admin loggar in mot den (huvudinloggningen)
+/// och den används också mot Cloud Function `licenseAdmin`.
+Future<FirebaseAuth> paygopayAuth() async {
   FirebaseApp app;
   try {
     app = Firebase.app('paygopay');
@@ -143,7 +144,7 @@ class LicenseAdminException implements Exception {
 // ─── API mot Cloud Function ──────────────────────────────────
 class LicenseAdminApi {
   Future<Map<String, dynamic>> _call(Map<String, dynamic> body) async {
-    final auth = await _paygopayAuth();
+    final auth = await paygopayAuth();
     final token = await auth.currentUser?.getIdToken();
     if (token == null) throw LicenseAdminException('Inte inloggad mot paygopay-prod.');
     final http.Response res;
@@ -201,7 +202,7 @@ class LicensesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<FirebaseAuth>(
-      future: _paygopayAuth(),
+      future: paygopayAuth(),
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(child: Text('Kunde inte starta paygopay-prod: ${snap.error}', style: const TextStyle(color: _red)));
@@ -215,7 +216,7 @@ class LicensesScreen extends StatelessWidget {
               return const Center(child: CircularProgressIndicator());
             }
             final user = s.data;
-            if (user == null) return _PaygopayLogin(auth: auth);
+            if (user == null) return PaygopayLogin(auth: auth);
             return _LicenseList(auth: auth, email: user.email ?? '');
           },
         );
@@ -224,14 +225,14 @@ class LicensesScreen extends StatelessWidget {
   }
 }
 
-class _PaygopayLogin extends StatefulWidget {
+class PaygopayLogin extends StatefulWidget {
   final FirebaseAuth auth;
-  const _PaygopayLogin({required this.auth});
+  const PaygopayLogin({super.key, required this.auth});
   @override
-  State<_PaygopayLogin> createState() => _PaygopayLoginState();
+  State<PaygopayLogin> createState() => PaygopayLoginState();
 }
 
-class _PaygopayLoginState extends State<_PaygopayLogin> {
+class PaygopayLoginState extends State<PaygopayLogin> {
   final _email = TextEditingController();
   final _pass = TextEditingController();
   bool _busy = false;
@@ -268,10 +269,10 @@ class _PaygopayLoginState extends State<_PaygopayLogin> {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Logga in mot PayGoPay', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
+              const Text('Logga in', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
               const SizedBox(height: 6),
               const Text(
-                'Licenserna ligger i PayGoPays eget Firebase-projekt (paygopay-prod). Logga in med administratörskontot (henrik@lupontech.com).',
+                'Logga in med administratörskontot (henrik@lupontech.com).',
                 style: TextStyle(fontSize: 12, color: _grey, height: 1.4),
               ),
               const SizedBox(height: 18),

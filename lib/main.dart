@@ -47,6 +47,9 @@ void main() async {
       invoiceCustomerInitError = 'Init: $e\nReuse: $e2';
     }
   }
+  try {
+    await paygopayAuth();
+  } catch (_) {}
   runApp(const AdminApp());
 }
 
@@ -76,40 +79,95 @@ class AdminApp extends StatelessWidget {
 }
 
 // ─── Auth Gate ────────────────────────────────────────────────
+// Huvudinloggningen är mot paygopay-prod (Lupon). De äldre delarna som ligger
+// i lpsintranet (Kunder, Fakturor, Slutkunder, Terminaler-köp,
+// Leverantörsbetalningar) kräver dessutom en inloggning dit, se LegacyGate.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<FirebaseAuth>(
+      future: paygopayAuth(),
+      builder: (context, authSnap) {
+        if (authSnap.hasError) {
+          return Scaffold(body: Center(child: Text('Kunde inte starta inloggningen: ${authSnap.error}')));
+        }
+        final auth = authSnap.data;
+        if (auth == null) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        return StreamBuilder<User?>(
+          stream: auth.authStateChanges(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            }
+            if (snapshot.hasData) {
+              final email = snapshot.data!.email ?? '';
+              if (kAdminEmails.contains(email)) {
+                return const AdminShell();
+              }
+              // Logged in but not admin
+              return Scaffold(
+                body: Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.lock_outline, size: 48, color: Color(0xFFA32D2D)),
+                    const SizedBox(height: 16),
+                    const Text('Access denied', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 8),
+                    Text(email, style: const TextStyle(fontSize: 13, color: Color(0xFF888888))),
+                    const SizedBox(height: 24),
+                    OutlinedButton(
+                      onPressed: () => auth.signOut(),
+                      child: const Text('Sign out'),
+                    ),
+                  ]),
+                ),
+              );
+            }
+            return Scaffold(
+              backgroundColor: const Color(0xFFF5F5F5),
+              body: PaygopayLogin(auth: auth),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+// ─── Legacy gate (lpsintranet) ────────────────────────────────
+// Visar barnet först när man är inloggad mot lpsintranet. Annars en
+// inloggning dit.
+class LegacyGate extends StatelessWidget {
+  final Widget child;
+  const LegacyGate({super.key, required this.child});
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Center(child: CircularProgressIndicator());
         }
-        if (snapshot.hasData) {
-          final email = snapshot.data!.email ?? '';
-          if (kAdminEmails.contains(email)) {
-            return const AdminShell();
-          }
-          // Logged in but not admin
-          return Scaffold(
-            body: Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.lock_outline, size: 48, color: Color(0xFFA32D2D)),
-                const SizedBox(height: 16),
-                const Text('Access denied', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 8),
-                Text(email, style: const TextStyle(fontSize: 13, color: Color(0xFF888888))),
-                const SizedBox(height: 24),
-                OutlinedButton(
-                  onPressed: () => FirebaseAuth.instance.signOut(),
-                  child: const Text('Sign out'),
-                ),
-              ]),
-            ),
+        final user = snapshot.data;
+        if (user == null) {
+          return const LoginScreen(
+            note: 'Den här delen ligger i det äldre projektet lpsintranet och kräver en egen inloggning.',
           );
         }
-        return const LoginScreen();
+        if (!kAdminEmails.contains(user.email ?? '')) {
+          return Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.lock_outline, size: 40, color: Color(0xFFA32D2D)),
+              const SizedBox(height: 12),
+              Text(user.email ?? '', style: const TextStyle(fontSize: 13, color: Color(0xFF888888))),
+              const SizedBox(height: 16),
+              OutlinedButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('Logga ut från lpsintranet')),
+            ]),
+          );
+        }
+        return child;
       },
     );
   }
@@ -117,7 +175,8 @@ class AuthGate extends StatelessWidget {
 
 // ─── Login Screen ─────────────────────────────────────────────
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final String? note;
+  const LoginScreen({super.key, this.note});
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -169,6 +228,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(width: 10),
                   const Text('PGP Admin', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
                 ]),
+                if (widget.note != null) ...[
+                  const SizedBox(height: 10),
+                  Text(widget.note!, style: const TextStyle(fontSize: 12, color: Color(0xFF888888), height: 1.4)),
+                ],
                 const SizedBox(height: 24),
                 _label('Email'),
                 const SizedBox(height: 5),
@@ -212,7 +275,7 @@ class _AdminShellState extends State<AdminShell> {
   DocumentSnapshot? _selectedInvoice;
   DocumentSnapshot? _selectedEndCustomer;
   DocumentSnapshot? _selectedPrepareOrder;
-  int _navIndex = 0; // 0 = Kunder, 1 = Fakturor, 2 = Slutkunder, 3 = Terminaler-köp, 4 = Leverantörsbetalningar, 5 = Licenser
+  int _navIndex = 5; // 0 = Kunder, 1 = Fakturor, 2 = Slutkunder, 3 = Terminaler-köp, 4 = Leverantörsbetalningar, 5 = Licenser
 
   @override
   Widget build(BuildContext context) {
@@ -234,6 +297,13 @@ class _AdminShellState extends State<AdminShell> {
             ),
             const Divider(height: 1, color: Color(0xFFE8E8E8)),
             const SizedBox(height: 8),
+            _navItem(Icons.verified_user_outlined, 'Licenser', _navIndex == 5, () {
+              setState(() { _navIndex = 5; _search = ''; });
+            }),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+              child: Text('ÄLDRE (lpsintranet)', style: TextStyle(fontSize: 10, letterSpacing: 0.6, color: Color(0xFF999999))),
+            ),
             _navItem(Icons.people_outlined, 'Kunder', _navIndex == 0, () {
               setState(() { _navIndex = 0; _search = ''; _selectedCustomer = null; });
             }),
@@ -249,15 +319,15 @@ class _AdminShellState extends State<AdminShell> {
             _navItem(Icons.account_balance_outlined, 'Leverantörsbetalningar', _navIndex == 4, () {
               setState(() { _navIndex = 4; _search = ''; });
             }),
-            _navItem(Icons.verified_user_outlined, 'Licenser', _navIndex == 5, () {
-              setState(() { _navIndex = 5; _search = ''; });
-            }),
             const Spacer(),
             const Divider(height: 1, color: Color(0xFFE8E8E8)),
             Padding(
               padding: const EdgeInsets.all(12),
               child: OutlinedButton.icon(
-                onPressed: () => FirebaseAuth.instance.signOut(),
+                onPressed: () async {
+                  await FirebaseAuth.instance.signOut();
+                  await (await paygopayAuth()).signOut();
+                },
                 icon: const Icon(Icons.logout, size: 14),
                 label: const Text('Sign out', style: TextStyle(fontSize: 13)),
                 style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF666666), side: const BorderSide(color: Color(0xFFDDDDDD)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
@@ -270,7 +340,14 @@ class _AdminShellState extends State<AdminShell> {
         Expanded(
           child: _navIndex == 5
               ? const LicensesScreen()
-              : _navIndex == 4
+              : LegacyGate(child: _legacyContent()),
+        ),
+      ]),
+    );
+  }
+
+  Widget _legacyContent() {
+    return _navIndex == 4
               ? const SupplierPaymentsScreen()
               : _navIndex == 0
               ? (_selectedCustomer == null
@@ -314,10 +391,7 @@ class _AdminShellState extends State<AdminShell> {
                           : _PrepareOrderDetail(
                               doc: _selectedPrepareOrder!,
                               onBack: () => setState(() => _selectedPrepareOrder = null),
-                            )),
-        ),
-      ]),
-    );
+                            ));
   }
 
   Widget _navItem(IconData icon, String label, bool active, VoidCallback onTap) {
