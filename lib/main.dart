@@ -3,6 +3,7 @@
 // ============================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -1742,7 +1743,7 @@ class _PrepareOrderDetailState extends State<_PrepareOrderDetail> {
         const SizedBox(height: 24),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: _infoCard('Butiksinformation', [
-            _infoRow('Butik', d['merchant_site']),
+            _copyRow('Butik', d['merchant_site']),
             _infoRow('Adress', d['merchant_site_adress']),
             _infoRow('Ort', d['merchant_site_ort']),
             _infoRow('Postnr', d['merchant_site_post_adress']),
@@ -1756,14 +1757,14 @@ class _PrepareOrderDetailState extends State<_PrepareOrderDetail> {
             _infoRow('Ort', d['merchant_company_ort']),
             _infoRow('Postnr', d['merchant_company_post_adress']),
             _infoRow('Org.nr', d['orgnr']),
-            _infoRow('Merchant ID', d['merchant_id']),
+            _copyRow('Merchant ID', d['merchant_id']),
           ])),
         ]),
         const SizedBox(height: 16),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: _infoCard('Terminal', [
-            _infoRow('Serienr', d['serial_nr']),
-            _infoRow('DID', d['did']),
+            _copyRow('Serienr', d['serial_nr']),
+            _copyRow('DID', d['did']),
             _infoRow('Inlösare', d['acquirer']),
             _infoRow('Refset', d['refset']),
             _infoRow('Nets Baxi ID', d['Nets Baxi id']),
@@ -1795,7 +1796,7 @@ class _PrepareOrderDetailState extends State<_PrepareOrderDetail> {
             _infoRow('No', d['No']),
             _infoRow('Butiksnr', d['store_num']),
             _infoRow('Inkops nr', d['inkops_nr']),
-            _infoRow('Kund ref', d['kund_ref']),
+            _copyRow('Kund ref', d['kund_ref']),
             _infoRow('Orderflag', d['orderflag']),
             _infoRow('Friendly name', d['friendly_name']),
           ])),
@@ -1823,6 +1824,26 @@ class _PrepareOrderDetailState extends State<_PrepareOrderDetail> {
       Expanded(child: Text(value?.toString() ?? '—', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
     ]),
   );
+
+  Widget _copyRow(String label, dynamic value) {
+    final str = value?.toString() ?? '';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        SizedBox(width: 110, child: Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF888888)))),
+        Expanded(child: Text(str.isEmpty ? '—' : str, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
+        if (str.isNotEmpty)
+          InkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () => Clipboard.setData(ClipboardData(text: str)),
+            child: const Padding(
+              padding: EdgeInsets.all(4),
+              child: Icon(Icons.copy, size: 14, color: Color(0xFF888888)),
+            ),
+          ),
+      ]),
+    );
+  }
 }
 
 // ─── Prepare Order Invoices Section ──────────────────────────
