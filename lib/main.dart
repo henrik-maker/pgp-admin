@@ -1827,7 +1827,7 @@ class _PrepareOrderDetailState extends State<_PrepareOrderDetail> {
 
   Widget _copyRow(String label, dynamic value) {
     final str = value?.toString() ?? '';
-    return Padding(
+    return Builder(builder: (context) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         SizedBox(width: 110, child: Text(label, style: const TextStyle(fontSize: 13, color: Color(0xFF888888)))),
@@ -1835,14 +1835,24 @@ class _PrepareOrderDetailState extends State<_PrepareOrderDetail> {
         if (str.isNotEmpty)
           InkWell(
             borderRadius: BorderRadius.circular(4),
-            onTap: () => Clipboard.setData(ClipboardData(text: str)),
+            onTap: () async {
+              await Clipboard.setData(ClipboardData(text: str));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text('$label kopierat'),
+                  duration: const Duration(seconds: 2),
+                  behavior: SnackBarBehavior.floating,
+                  width: 220,
+                ));
+              }
+            },
             child: const Padding(
               padding: EdgeInsets.all(4),
               child: Icon(Icons.copy, size: 14, color: Color(0xFF888888)),
             ),
           ),
       ]),
-    );
+    ));
   }
 }
 
