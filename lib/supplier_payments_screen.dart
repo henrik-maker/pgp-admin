@@ -5,9 +5,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'bank_payments_parser.dart';
+
+FirebaseFirestore get _lpsDb => FirebaseFirestore.instanceFor(
+      app: Firebase.app('paygopay'),
+      databaseId: 'lpsintranet',
+    );
 
 const _kCollection = 'supplierPayments';
 const _blue = Color(0xFF185FA5);
@@ -30,7 +36,7 @@ class _SupplierPaymentsScreenState extends State<SupplierPaymentsScreen> {
   DateTime? _from;
   DateTime? _to;
 
-  CollectionReference<Map<String, dynamic>> get _col => FirebaseFirestore.instance.collection(_kCollection);
+  CollectionReference<Map<String, dynamic>> get _col => _lpsDb.collection(_kCollection);
 
   @override
   void initState() {
@@ -74,7 +80,7 @@ class _SupplierPaymentsScreenState extends State<SupplierPaymentsScreen> {
     try {
       final user = FirebaseAuth.instance.currentUser?.email ?? '';
       for (var i = 0; i < toWrite.length; i += 400) {
-        final batch = FirebaseFirestore.instance.batch();
+        final batch = _lpsDb.batch();
         for (final p in toWrite.skip(i).take(400)) {
           batch.set(_col.doc(p.id), {
             ...p.toFirestore(),

@@ -32,6 +32,12 @@ const FirebaseOptions _invoiceCustomerOptions = FirebaseOptions(
 FirebaseFirestore? invoiceCustomerDb;
 String? invoiceCustomerInitError;
 
+// Åtkomst till den migrerade lpsintranet-datan i paygopay-prod
+FirebaseFirestore get _lpsDb => FirebaseFirestore.instanceFor(
+      app: Firebase.app('paygopay'),
+      databaseId: 'lpsintranet',
+    );
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -462,7 +468,7 @@ class _CustomerList extends StatelessWidget {
       // Table
       Expanded(
         child: StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('customers').orderBy('createdAt', descending: true).snapshots(),
+          stream: (_lpsDb).collection('customers').orderBy('createdAt', descending: true).snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -667,7 +673,7 @@ class _OrdersSection extends StatelessWidget {
         const Text('Orders', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('customers').doc(uid).collection('orders').orderBy('createdAt', descending: true).snapshots(),
+          stream: (_lpsDb).collection('customers').doc(uid).collection('orders').orderBy('createdAt', descending: true).snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
             final docs = snapshot.data?.docs ?? [];
@@ -724,7 +730,7 @@ class _SubscriptionsSection extends StatelessWidget {
         const Text('Subscriptions', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
         const SizedBox(height: 12),
         StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('customers').doc(uid).collection('subscriptions').snapshots(),
+          stream: (_lpsDb).collection('customers').doc(uid).collection('subscriptions').snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
             final docs = snapshot.data?.docs ?? [];
@@ -798,7 +804,7 @@ class _InvoiceListState extends State<_InvoiceList> {
     if (_loading || !_hasMore) return;
     setState(() => _loading = true);
 
-    Query q = FirebaseFirestore.instance.collection('invoices1').orderBy('period', descending: true).limit(_pageSize);
+    Query q = (_lpsDb).collection('invoices1').orderBy('period', descending: true).limit(_pageSize);
     if (_lastDoc != null) q = q.startAfterDocument(_lastDoc!);
 
     final snap = await q.get();
@@ -1471,7 +1477,7 @@ class _PrepareOrderListState extends State<_PrepareOrderList> {
     setState(() { _loading = true; _error = null; });
 
     try {
-      Query q = FirebaseFirestore.instance.collection('prepare_order_ro').limit(_pageSize);
+      Query q = (_lpsDb).collection('prepare_order_ro').limit(_pageSize);
       if (_lastDoc != null) q = q.startAfterDocument(_lastDoc!);
 
       final snap = await q.get();
