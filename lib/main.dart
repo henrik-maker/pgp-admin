@@ -161,7 +161,7 @@ class LegacyGate extends StatelessWidget {
         final user = snapshot.data;
         if (user == null) {
           return const LoginScreen(
-            note: 'Den här delen ligger i det äldre projektet lpsintranet och kräver en egen inloggning.',
+            note: 'Den här delen kräver en separat inloggning.',
           );
         }
         if (!kAdminEmails.contains(user.email ?? '')) {
@@ -171,7 +171,7 @@ class LegacyGate extends StatelessWidget {
               const SizedBox(height: 12),
               Text(user.email ?? '', style: const TextStyle(fontSize: 13, color: Color(0xFF888888))),
               const SizedBox(height: 16),
-              OutlinedButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('Logga ut från lpsintranet')),
+              OutlinedButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('Logga ut')),
             ]),
           );
         }
@@ -311,10 +311,8 @@ class _AdminShellState extends State<AdminShell> {
             _navItem(Icons.vpn_key_outlined, 'Aktiveringskoder', _navIndex == 6, () {
               setState(() { _navIndex = 6; _search = ''; });
             }),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
-              child: Text('ÄLDRE (lpsintranet)', style: TextStyle(fontSize: 10, letterSpacing: 0.6, color: Color(0xFF999999))),
-            ),
+            const Divider(height: 1, color: Color(0xFFE8E8E8)),
+            const SizedBox(height: 8),
             _navItem(Icons.people_outlined, 'Kunder', _navIndex == 0, () {
               setState(() { _navIndex = 0; _search = ''; _selectedCustomer = null; });
             }),
