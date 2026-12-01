@@ -79,6 +79,8 @@ class AdminLicense {
   final String status;
   final String billingProvider;
   final Map<String, bool> features;
+  final String reseller;
+  final String terminalSerial;
 
   const AdminLicense({
     required this.uid,
@@ -90,6 +92,8 @@ class AdminLicense {
     required this.status,
     required this.billingProvider,
     required this.features,
+    this.reseller = '',
+    this.terminalSerial = '',
   });
 
   factory AdminLicense.fromJson(Map<String, dynamic> m, {String? email}) {
@@ -107,6 +111,8 @@ class AdminLicense {
       status: s('status').isEmpty ? 'active' : s('status'),
       billingProvider: s('billingProvider'),
       features: f,
+      reseller: s('reseller'),
+      terminalSerial: s('terminalSerial'),
     );
   }
 
@@ -455,6 +461,11 @@ class _LicenseListState extends State<_LicenseList> {
                 Text(l.email.isEmpty ? l.uid : l.email, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 3),
                 Text('${l.licenseId}  •  $on funktioner på', style: const TextStyle(fontSize: 12, color: _grey)),
+                if (l.reseller.isNotEmpty || l.terminalSerial.isNotEmpty)
+                  Text(
+                    [if (l.reseller.isNotEmpty) l.reseller, if (l.terminalSerial.isNotEmpty) l.terminalSerial].join('  •  '),
+                    style: const TextStyle(fontSize: 11, color: _grey),
+                  ),
               ]),
             ),
             Container(
