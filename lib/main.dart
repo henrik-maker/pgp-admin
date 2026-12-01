@@ -144,132 +144,6 @@ class AuthGate extends StatelessWidget {
   }
 }
 
-// ─── Legacy gate (lpsintranet) ────────────────────────────────
-// Visar barnet först när man är inloggad mot lpsintranet. Annars en
-// inloggning dit.
-class LegacyGate extends StatelessWidget {
-  final Widget child;
-  const LegacyGate({super.key, required this.child});
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final user = snapshot.data;
-        if (user == null) {
-          return const LoginScreen(
-            note: 'Den här delen kräver en separat inloggning.',
-          );
-        }
-        if (!kAdminEmails.contains(user.email ?? '')) {
-          return Center(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.lock_outline, size: 40, color: Color(0xFFA32D2D)),
-              const SizedBox(height: 12),
-              Text(user.email ?? '', style: const TextStyle(fontSize: 13, color: Color(0xFF888888))),
-              const SizedBox(height: 16),
-              OutlinedButton(onPressed: () => FirebaseAuth.instance.signOut(), child: const Text('Logga ut')),
-            ]),
-          );
-        }
-        return child;
-      },
-    );
-  }
-}
-
-// ─── Login Screen ─────────────────────────────────────────────
-class LoginScreen extends StatefulWidget {
-  final String? note;
-  const LoginScreen({super.key, this.note});
-  @override
-  State<LoginScreen> createState() => _LoginScreenState();
-}
-
-class _LoginScreenState extends State<LoginScreen> {
-  final _emailCtrl = TextEditingController();
-  final _passCtrl = TextEditingController();
-  String? _error;
-  bool _loading = false;
-
-  Future<void> _login() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: _emailCtrl.text.trim(),
-        password: _passCtrl.text,
-      );
-    } on FirebaseAuthException catch (e) {
-      setState(() => _error = _authError(e.code));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  String _authError(String code) {
-    switch (code) {
-      case 'user-not-found': return 'No account found with this email.';
-      case 'wrong-password': return 'Incorrect password.';
-      case 'invalid-email': return 'Invalid email address.';
-      default: return 'Sign in failed. Please try again.';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFE0E0E0))),
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Container(width: 36, height: 36, decoration: BoxDecoration(color: const Color(0xFF185FA5), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.admin_panel_settings_rounded, color: Colors.white, size: 20)),
-                  const SizedBox(width: 10),
-                  const Text('PGP Admin', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
-                ]),
-                if (widget.note != null) ...[
-                  const SizedBox(height: 10),
-                  Text(widget.note!, style: const TextStyle(fontSize: 12, color: Color(0xFF888888), height: 1.4)),
-                ],
-                const SizedBox(height: 24),
-                _label('Email'),
-                const SizedBox(height: 5),
-                TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(hintText: 'admin@pgp.se')),
-                const SizedBox(height: 12),
-                _label('Password'),
-                const SizedBox(height: 5),
-                TextField(controller: _passCtrl, obscureText: true, decoration: const InputDecoration(hintText: '••••••••'), onSubmitted: (_) => _login()),
-                if (_error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(_error!, style: const TextStyle(fontSize: 12, color: Color(0xFFA32D2D))),
-                ],
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _loading ? null : _login,
-                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFF185FA5), padding: const EdgeInsets.symmetric(vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))),
-                    child: _loading ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Sign in'),
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 // ─── Admin Shell ──────────────────────────────────────────────
 class AdminShell extends StatefulWidget {
   const AdminShell({super.key});
@@ -351,7 +225,7 @@ class _AdminShellState extends State<AdminShell> {
               ? const LicensesScreen()
               : _navIndex == 6
                   ? const ActivationCodesScreen()
-                  : LegacyGate(child: _legacyContent()),
+                  : _legacyContent(),
         ),
       ]),
     );
