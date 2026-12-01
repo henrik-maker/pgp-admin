@@ -2,6 +2,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+FirebaseFirestore get _db => FirebaseFirestore.instanceFor(app: Firebase.app('paygopay'));
 
 // Articles available for code generation
 const List<Map<String, String>> kArticles = [
@@ -30,24 +33,29 @@ class _ActivationCodesScreenState extends State<ActivationCodesScreen> {
   String _selectedArticle = kArticles.first['id']!;
   int _count = 10;
   bool _generating = false;
+  String? _generateError;
   String _search = '';
   String _filterStatus = 'alla'; // alla | ledig | använd
 
   Future<void> _generate() async {
-    setState(() => _generating = true);
-    final batch = FirebaseFirestore.instance.batch();
-    for (int i = 0; i < _count; i++) {
-      final ref = FirebaseFirestore.instance.collection('activationCodes').doc();
-      batch.set(ref, {
-        'code': _generateCode(),
-        'articleId': _selectedArticle,
-        'status': 'ledig',
-        'createdAt': FieldValue.serverTimestamp(),
-        'activatedAt': null,
-        'activatedByUid': null,
-      });
+    setState(() { _generating = true; _generateError = null; });
+    try {
+      final batch = _db.batch();
+      for (int i = 0; i < _count; i++) {
+        final ref = _db.collection('activationCodes').doc();
+        batch.set(ref, {
+          'code': _generateCode(),
+          'articleId': _selectedArticle,
+          'status': 'ledig',
+          'createdAt': FieldValue.serverTimestamp(),
+          'activatedAt': null,
+          'activatedByUid': null,
+        });
+      }
+      await batch.commit();
+    } catch (e) {
+      if (mounted) setState(() => _generateError = e.toString());
     }
-    await batch.commit();
     if (mounted) setState(() => _generating = false);
   }
 
@@ -92,6 +100,10 @@ class _ActivationCodesScreenState extends State<ActivationCodesScreen> {
               label: const Text('Generera'),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF185FA5), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
             ),
+            if (_generateError != null) ...[
+              const SizedBox(width: 12),
+              Flexible(child: Text(_generateError!, style: const TextStyle(fontSize: 12, color: Colors.red))),
+            ],
             const Spacer(),
             // Search
             SizedBox(
@@ -128,12 +140,13 @@ class _ActivationCodesScreenState extends State<ActivationCodesScreen> {
       // Code list
       Expanded(
         child: StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
+          stream: _db
               .collection('activationCodes')
               .orderBy('createdAt', descending: true)
               .limit(500)
               .snapshots(),
           builder: (context, snap) {
+            if (snap.hasError) return Center(child: Text('Fel: ${snap.error}', style: const TextStyle(color: Colors.red)));
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
             var docs = snap.data!.docs;
 
