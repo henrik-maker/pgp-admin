@@ -10,6 +10,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
 import 'licenses_screen.dart';
 import 'supplier_payments_screen.dart';
+import 'activation_codes_screen.dart';
 
 // ─── Admin emails ─────────────────────────────────────────────
 // Add your admin email addresses here
@@ -276,7 +277,7 @@ class _AdminShellState extends State<AdminShell> {
   DocumentSnapshot? _selectedInvoice;
   DocumentSnapshot? _selectedEndCustomer;
   DocumentSnapshot? _selectedPrepareOrder;
-  int _navIndex = 5; // 0 = Kunder, 1 = Fakturor, 2 = Slutkunder, 3 = Terminaler-köp, 4 = Leverantörsbetalningar, 5 = Licenser
+  int _navIndex = 5; // 0 = Kunder, 1 = Fakturor, 2 = Slutkunder, 3 = Terminaler-köp, 4 = Leverantörsbetalningar, 5 = Licenser, 6 = Aktiveringskoder
 
   @override
   Widget build(BuildContext context) {
@@ -300,6 +301,9 @@ class _AdminShellState extends State<AdminShell> {
             const SizedBox(height: 8),
             _navItem(Icons.verified_user_outlined, 'Licenser', _navIndex == 5, () {
               setState(() { _navIndex = 5; _search = ''; });
+            }),
+            _navItem(Icons.vpn_key_outlined, 'Aktiveringskoder', _navIndex == 6, () {
+              setState(() { _navIndex = 6; _search = ''; });
             }),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
@@ -341,7 +345,9 @@ class _AdminShellState extends State<AdminShell> {
         Expanded(
           child: _navIndex == 5
               ? const LicensesScreen()
-              : LegacyGate(child: _legacyContent()),
+              : _navIndex == 6
+                  ? const ActivationCodesScreen()
+                  : LegacyGate(child: _legacyContent()),
         ),
       ]),
     );
