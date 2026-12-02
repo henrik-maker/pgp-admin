@@ -1352,7 +1352,7 @@ class _PrepareOrderListState extends State<_PrepareOrderList> {
   }
 
   Future<void> _reload() async {
-    setState(() { _docs.clear(); _lastDoc = null; _hasMore = true; _loading = false; });
+    setState(() { _docs.clear(); _seenSerials.clear(); _lastDoc = null; _hasMore = true; _loading = false; });
     await _loadMore();
   }
 
