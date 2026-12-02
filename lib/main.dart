@@ -12,6 +12,7 @@ import 'dashboard_screen.dart';
 import 'licenses_screen.dart';
 import 'supplier_payments_screen.dart';
 import 'activation_codes_screen.dart';
+import 'prepare_order_importer.dart';
 
 // ─── Admin emails ─────────────────────────────────────────────
 // Add your admin email addresses here
@@ -1350,6 +1351,11 @@ class _PrepareOrderListState extends State<_PrepareOrderList> {
     super.dispose();
   }
 
+  Future<void> _reload() async {
+    setState(() { _docs.clear(); _lastDoc = null; _hasMore = true; _loading = false; });
+    await _loadMore();
+  }
+
   Future<void> _loadMore() async {
     if (_loading || !_hasMore) return;
     setState(() { _loading = true; _error = null; });
@@ -1433,6 +1439,8 @@ class _PrepareOrderListState extends State<_PrepareOrderList> {
             const SizedBox(height: 2),
             Text('${_docs.length} inlästa${_hasMore ? '+' : ''}', style: const TextStyle(fontSize: 13, color: Color(0xFF888888))),
           ])),
+          PrepareOrderImportButton(onImported: _reload),
+          const SizedBox(width: 16),
           SizedBox(
             width: 280,
             child: TextField(
