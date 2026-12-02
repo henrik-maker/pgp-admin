@@ -8,6 +8,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'firebase_options.dart';
+import 'dashboard_screen.dart';
 import 'licenses_screen.dart';
 import 'supplier_payments_screen.dart';
 import 'activation_codes_screen.dart';
@@ -157,7 +158,7 @@ class _AdminShellState extends State<AdminShell> {
   DocumentSnapshot? _selectedInvoice;
   DocumentSnapshot? _selectedEndCustomer;
   DocumentSnapshot? _selectedPrepareOrder;
-  int _navIndex = 5; // 0 = Kunder, 1 = Fakturor, 2 = Slutkunder, 3 = Terminaler-köp, 4 = Leverantörsbetalningar, 5 = Licenser, 6 = Aktiveringskoder
+  int _navIndex = 7; // 0=Kunder 1=Fakturor 2=Slutkunder 3=Terminaler-köp 4=Leverantörsbetalningar 5=Licenser 6=Aktiveringskoder 7=Dashboard
 
   @override
   Widget build(BuildContext context) {
@@ -179,6 +180,9 @@ class _AdminShellState extends State<AdminShell> {
             ),
             const Divider(height: 1, color: Color(0xFFE8E8E8)),
             const SizedBox(height: 8),
+            _navItem(Icons.dashboard_outlined, 'Dashboard', _navIndex == 7, () {
+              setState(() { _navIndex = 7; _search = ''; });
+            }),
             _navItem(Icons.verified_user_outlined, 'Licenser', _navIndex == 5, () {
               setState(() { _navIndex = 5; _search = ''; });
             }),
@@ -221,11 +225,13 @@ class _AdminShellState extends State<AdminShell> {
 
         // Main content
         Expanded(
-          child: _navIndex == 5
-              ? const LicensesScreen()
-              : _navIndex == 6
-                  ? const ActivationCodesScreen()
-                  : _legacyContent(),
+          child: _navIndex == 7
+              ? const DashboardScreen()
+              : _navIndex == 5
+                  ? const LicensesScreen()
+                  : _navIndex == 6
+                      ? const ActivationCodesScreen()
+                      : _legacyContent(),
         ),
       ]),
     );
