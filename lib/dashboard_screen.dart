@@ -12,15 +12,18 @@ class DashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(32),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Dashboard', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
-        const SizedBox(height: 24),
-        Wrap(spacing: 16, runSpacing: 16, children: const [
-          _LatestInvoiceImportKpi(),
+    return Align(
+      alignment: Alignment.topLeft,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(32),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Dashboard', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 24),
+          const Wrap(spacing: 16, runSpacing: 16, children: [
+            _LatestInvoiceImportKpi(),
+          ]),
         ]),
-      ]),
+      ),
     );
   }
 }
