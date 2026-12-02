@@ -9,8 +9,8 @@ FirebaseFirestore get _lpsDb => FirebaseFirestore.instanceFor(
       databaseId: 'lpsintranet',
     );
 
-/// Knapp + logik för att importera prepare_order_ro CSV till Firestore.
-/// Används i Terminaler-köp-headern.
+const _kCollection = 'prepare_order_ro';
+
 class PrepareOrderImportButton extends StatefulWidget {
   final VoidCallback onImported;
   const PrepareOrderImportButton({super.key, required this.onImported});
@@ -24,66 +24,103 @@ class _PrepareOrderImportButtonState extends State<PrepareOrderImportButton> {
   String? _result;
 
   Future<void> _pick() async {
-    final picked = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
-    if (picked.isEmpty) return;
+    final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['csv']);
+    if (files.isEmpty) return;
+    final file = files.first;
+    final bytes = await file.readAsBytes();
+    final text = utf8.decode(bytes);
+    final rows = _parse(text);
+    if (rows.isEmpty || !mounted) return;
+
+    // Bekräftelsedialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Importera CSV', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+        content: Text(
+          '${rows.length} rader hittades i "${file.name}".\n\nAlla befintliga poster i Terminaler-köp raderas och ersätts med filens innehåll.',
+          style: const TextStyle(fontSize: 13),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Avbryt')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF185FA5), foregroundColor: Colors.white),
+            child: const Text('Importera'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
 
     setState(() { _importing = true; _result = null; });
     try {
-      final bytes = await picked.first.readAsBytes();
-      final text = utf8.decode(bytes);
-      final count = await _importCsv(text);
-      setState(() { _result = '$count rader importerade'; });
+      await _deleteAll();
+      await _writeAll(rows, file.name);
+      if (mounted) setState(() { _result = '${rows.length} rader importerade'; });
       widget.onImported();
     } catch (e) {
-      setState(() { _result = 'Fel: $e'; });
+      if (mounted) setState(() { _result = 'Fel: $e'; });
     } finally {
-      setState(() { _importing = false; });
+      if (mounted) setState(() { _importing = false; });
     }
   }
 
-  Future<int> _importCsv(String text) async {
+  List<Map<String, dynamic>> _parse(String text) {
     final lines = const LineSplitter().convert(text);
-    if (lines.isEmpty) return 0;
-
-    // Första raden är header
+    if (lines.length < 2) return [];
     final headers = lines.first.split(',').map((h) => h.trim()).toList();
-
-    final col = _lpsDb.collection('prepare_order_ro');
-    final batch = _lpsDb.batch();
-    int count = 0;
-
+    final rows = <Map<String, dynamic>>[];
     for (final line in lines.skip(1)) {
       if (line.trim().isEmpty) continue;
       final values = line.split(',');
       final Map<String, dynamic> doc = {};
       for (int i = 0; i < headers.length; i++) {
         final val = i < values.length ? values[i].trim() : '';
-        doc[headers[i]] = val == '?' ? null : (val.isEmpty ? null : val);
+        doc[headers[i]] = (val == '?' || val.isEmpty) ? null : val;
       }
-
-      // Använd store_num som dokument-id så att re-import inte skapar dubbletter
-      final storeNum = doc['store_num']?.toString() ?? '';
-      final ref = storeNum.isNotEmpty ? col.doc(storeNum) : col.doc();
-      batch.set(ref, {
-        ...doc,
-        'importedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      count++;
-
-      // Firestore batch max 500
-      if (count % 400 == 0) {
-        await batch.commit();
-      }
+      rows.add(doc);
     }
-    await batch.commit();
-    return count;
+    return rows;
+  }
+
+  Future<void> _deleteAll() async {
+    final col = _lpsDb.collection(_kCollection);
+    QuerySnapshot snap;
+    do {
+      snap = await col.limit(400).get();
+      if (snap.docs.isEmpty) break;
+      final batch = _lpsDb.batch();
+      for (final d in snap.docs) batch.delete(d.reference);
+      await batch.commit();
+    } while (snap.docs.length == 400);
+  }
+
+  Future<void> _writeAll(List<Map<String, dynamic>> rows, String fileName) async {
+    final col = _lpsDb.collection(_kCollection);
+    for (int i = 0; i < rows.length; i += 400) {
+      final batch = _lpsDb.batch();
+      for (final row in rows.skip(i).take(400)) {
+        final storeNum = row['store_num']?.toString() ?? '';
+        final ref = storeNum.isNotEmpty ? col.doc(storeNum) : col.doc();
+        batch.set(ref, {
+          ...row,
+          'sourceFile': fileName,
+          'importedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       if (_result != null) ...[
-        Text(_result!, style: TextStyle(fontSize: 12, color: _result!.startsWith('Fel') ? Colors.red : const Color(0xFF388E3C))),
+        Text(
+          _result!,
+          style: TextStyle(fontSize: 12, color: _result!.startsWith('Fel') ? Colors.red : const Color(0xFF388E3C)),
+        ),
         const SizedBox(width: 12),
       ],
       ElevatedButton.icon(
