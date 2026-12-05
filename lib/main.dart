@@ -386,6 +386,11 @@ class _AdminShellState extends State<AdminShell> {
                       : _InvoiceDetail(
                           doc: _selectedInvoice!,
                           onBack: () => setState(() => _selectedInvoice = null),
+                          onOpenTerminalOrder: (order) => setState(() {
+                            _navIndex = 3;
+                            _search = '';
+                            _selectedPrepareOrder = order;
+                          }),
                         ))
                   : _navIndex == 2
                       ? (_selectedEndCustomer == null
@@ -950,7 +955,8 @@ class _InvoiceListState extends State<_InvoiceList> {
 class _InvoiceDetail extends StatelessWidget {
   final DocumentSnapshot doc;
   final VoidCallback onBack;
-  const _InvoiceDetail({required this.doc, required this.onBack});
+  final void Function(DocumentSnapshot order) onOpenTerminalOrder;
+  const _InvoiceDetail({required this.doc, required this.onBack, required this.onOpenTerminalOrder});
 
   @override
   Widget build(BuildContext context) {
@@ -1007,6 +1013,11 @@ class _InvoiceDetail extends StatelessWidget {
           _infoRow('Gatuadress', d['levadress']),
           _infoRow('Postnummer/Ort', d['postort']),
         ]),
+        const SizedBox(height: 16),
+        _InvoiceTerminalOrdersSection(
+          kundRef: (d['kundref'] ?? '').toString(),
+          onOpen: onOpenTerminalOrder,
+        ),
       ]),
     );
   }
@@ -1028,6 +1039,76 @@ class _InvoiceDetail extends StatelessWidget {
       Expanded(child: Text(value?.toString() ?? '—', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500))),
     ]),
   );
+}
+
+// ─── Terminaler-köp med samma kundref (i fakturans detaljvy) ──
+class _InvoiceTerminalOrdersSection extends StatelessWidget {
+  final String kundRef;
+  final void Function(DocumentSnapshot order) onOpen;
+  const _InvoiceTerminalOrdersSection({required this.kundRef, required this.onOpen});
+
+  static const _hdr = TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Color(0xFF888888), letterSpacing: 0.4);
+
+  Widget _h(String t, int flex) => Expanded(flex: flex, child: Text(t.toUpperCase(), style: _hdr));
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFE8E8E8))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Terminaler-köp (samma kundref)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 12),
+        if (kundRef.isEmpty)
+          const Text('Fakturan har ingen kundref.', style: TextStyle(fontSize: 13, color: Color(0xFF888888)))
+        else
+          StreamBuilder<QuerySnapshot>(
+            stream: _lpsDb.collection('prepare_order_ro').where('kund_ref', isEqualTo: kundRef).snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.hasError) {
+                return Text('Fel: ${snapshot.error}', style: const TextStyle(fontSize: 13, color: Color(0xFFA32D2D)));
+              }
+              final docs = snapshot.data?.docs ?? [];
+              if (docs.isEmpty) {
+                return Text('Inga terminaler-köp med kundref $kundRef.', style: const TextStyle(fontSize: 13, color: Color(0xFF888888)));
+              }
+              return Column(children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    _h('Butik', 3), _h('Friendly name', 2), _h('Serienr', 2), _h('DID', 3), _h('Inlösare', 2), _h('Max kr', 1),
+                    const SizedBox(width: 24),
+                  ]),
+                ),
+                const Divider(height: 1, color: Color(0xFFE8E8E8)),
+                ...docs.map((doc) {
+                  final d = doc.data() as Map<String, dynamic>;
+                  const cell = TextStyle(fontSize: 13, color: Color(0xFF555555));
+                  return InkWell(
+                    onTap: () => onOpen(doc),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(children: [
+                        Expanded(flex: 3, child: Text(d['merchant_site']?.toString() ?? '—', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis)),
+                        Expanded(flex: 2, child: Text(d['friendly_name']?.toString() ?? '—', style: cell)),
+                        Expanded(flex: 2, child: Text(d['serial_nr']?.toString() ?? '—', style: cell)),
+                        Expanded(flex: 3, child: Text(d['did']?.toString() ?? '—', style: cell)),
+                        Expanded(flex: 2, child: Text(d['acquirer']?.toString() ?? '—', style: cell)),
+                        Expanded(flex: 1, child: Text(d['inv_max_amount'] == null ? '—' : '${d['inv_max_amount']} kr', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF185FA5)))),
+                        const SizedBox(width: 24, child: Icon(Icons.chevron_right, size: 18, color: Color(0xFF888888))),
+                      ]),
+                    ),
+                  );
+                }),
+              ]);
+            },
+          ),
+      ]),
+    );
+  }
 }
 
 // ─── End Customer List ────────────────────────────────────────
