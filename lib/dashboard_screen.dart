@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_core/firebase_core.dart';
 
-FirebaseFirestore get _lpsintranet => FirebaseFirestore.instanceFor(
-      app: Firebase.app('paygopay'),
-      databaseId: 'lpsintranet',
-    );
+// Data ligger i lpsintranet (standardappen), se LegacyGate i main.dart.
+FirebaseFirestore get _lpsintranet => FirebaseFirestore.instance;
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});

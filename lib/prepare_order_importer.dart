@@ -1,13 +1,10 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
-FirebaseFirestore get _lpsDb => FirebaseFirestore.instanceFor(
-      app: Firebase.app('paygopay'),
-      databaseId: 'lpsintranet',
-    );
+// Data ligger i lpsintranet (standardappen), se LegacyGate i main.dart.
+FirebaseFirestore get _lpsDb => FirebaseFirestore.instance;
 
 const _kCollection = 'prepare_order_ro';
 
