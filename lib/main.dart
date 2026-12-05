@@ -1771,7 +1771,7 @@ class _PrepareOrderInvoicesSection extends StatelessWidget {
           const Text('Ingen kund ref.', style: TextStyle(fontSize: 13, color: Color(0xFF888888)))
         else
           StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
+            stream: (_lpsDb)
                 .collection('invoices1')
                 .where('kundref', isEqualTo: kundRef)
                 .orderBy('period', descending: true)
